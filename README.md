@@ -50,6 +50,7 @@ Requisitos (ya instalados en la notebook del evento): Node, `cloudflared` (`brew
 | `AI_PROVIDER` | `openai` | `openai`, `gemini` o `mock` (pruebas) |
 | `OPENAI_API_KEY` | — | obligatoria con `openai` |
 | `OPENAI_IMAGE_MODEL` | `gpt-image-2` | `gpt-image-2` (≈11–14 s) o `gpt-image-2.6-sunburst` (≈15–18 s, algo más fiel) |
+| `OPENAI_FALLBACK_MODEL` | `gpt-image-2` | si el filtro de seguridad rechaza la foto, se reintenta con este modelo (`none` = sin respaldo) |
 | `OPENAI_QUALITY` | `low` | `low` (~11 s) es el más rápido; `medium` (~24 s) da algo más de detalle |
 | `OPENAI_SIZE` | `auto` | `auto` respeta la orientación de la foto (mejor parecido) |
 | `GEMINI_API_KEY` | — | obligatoria con `gemini` |

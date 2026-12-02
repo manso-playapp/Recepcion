@@ -58,11 +58,26 @@ async function gemini(input) {
 // OpenAI (créditos de la API de ChatGPT): endpoint de edición de imágenes.
 const OPENAI_MODEL = process.env.OPENAI_IMAGE_MODEL || 'gpt-image-2';
 const OPENAI_QUALITY = process.env.OPENAI_QUALITY || 'low';   // low = más rápido y barato
+// Si el filtro de seguridad de OpenAI rechaza la foto, se reintenta enseguida con este otro modelo
+// ("none" para desactivar).
+const OPENAI_FALLBACK = process.env.OPENAI_FALLBACK_MODEL || 'gpt-image-2';
+const isSafetyRejection = e => /safety system|moderation|content policy/i.test(e.message);
+
 async function openai(input) {
+  try {
+    return await openaiModel(input, OPENAI_MODEL);
+  } catch (e) {
+    if (!isSafetyRejection(e) || OPENAI_FALLBACK === 'none' || OPENAI_FALLBACK === OPENAI_MODEL) throw e;
+    console.warn(`  filtro de seguridad con ${OPENAI_MODEL}: reintento con ${OPENAI_FALLBACK}`);
+    return openaiModel(input, OPENAI_FALLBACK);
+  }
+}
+
+async function openaiModel(input, model) {
   const key = process.env.OPENAI_API_KEY;
   if (!key) throw new Error('Falta OPENAI_API_KEY');
   const fd = new FormData();
-  fd.append('model', OPENAI_MODEL);
+  fd.append('model', model);
   fd.append('prompt', PROMPT);
   fd.append('image', new Blob([input], { type: 'image/jpeg' }), 'foto.jpg');
   fd.append('size', process.env.OPENAI_SIZE || 'auto');   // auto = respeta la orientación de la foto (reencuadrar empeora el parecido)
