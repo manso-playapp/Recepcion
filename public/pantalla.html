@@ -217,7 +217,7 @@ function onJob(job, fromInit) {
   if (fromInit) { presented.add(job.id); return; }
   // foto nueva: se presenta apenas llega (original + reloj), sin esperar a la IA
   if (!presented.has(job.id) && ['queued', 'processing'].includes(job.status)) {
-    presented.add(job.id); queue.push(job.id);
+    presented.add(job.id); queue.push(job.id); $('qr').classList.remove('on');
     if (!busy) { clearTimeout(loopTimer); next(); }
   }
 }

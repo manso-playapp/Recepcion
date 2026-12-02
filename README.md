@@ -13,7 +13,16 @@ Foto grupal desde el celular → la IA convierte a todos en bebés → aprobaci�
 El título y subtítulo de la pantalla se cambian por URL:
 `/pantalla.html?titulo=¡Bienvenidos 7mo!&sub=Así eran de bebés`
 
-## Puesta en marcha (notebook del evento)
+## Día del evento (Mac): doble clic
+
+1. La primera vez: abrí `config.env` (lo crea el script) y pegá tu key: `OPENAI_API_KEY=sk-...`. Ese archivo **no** se sube a GitHub.
+2. Doble clic en **`Iniciar evento.command`**: abre el túnel, arranca la app y abre la pantalla con el QR "Agregar cámara".
+3. Escaneás el QR con el celular del trípode. El QR se oculta solo con la primera foto (tecla Q para volver a mostrarlo).
+4. Para terminar, cerrá la ventana de Terminal.
+
+Requisitos (ya instalados en la notebook del evento): Node, `cloudflared` (`brew install cloudflared`).
+
+## Puesta en marcha manual
 
 1. Instalar Node 18+ y en esta carpeta correr `npm install`.
 2. Tener una API key de OpenAI (https://platform.openai.com/api-keys) o de Gemini.
