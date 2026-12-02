@@ -11,23 +11,38 @@ if [ ! -f config.env ] || grep -q "PEGAR_ACA" config.env; then
   exit 1
 fi
 
-CF_LOG="$(mktemp)"
-cloudflared tunnel --url http://localhost:3000 > "$CF_LOG" 2>&1 &
-CF_PID=$!
 trap 'kill $CF_PID $SRV_PID 2>/dev/null' EXIT
 
-echo "Abriendo túnel..."
+# Túnel HTTPS (cámara en vivo en el celular). Cloudflare limita los túneles gratis
+# si se abren muchos seguidos (error 429): se reintenta varias veces.
 URL=""
-for _ in $(seq 1 40); do
-  URL="$(grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' "$CF_LOG" | head -1)"
+for intento in 1 2 3 4 5; do
+  echo "Abriendo túnel (intento $intento de 5)..."
+  CF_LOG="$(mktemp)"
+  cloudflared tunnel --url http://localhost:3000 > "$CF_LOG" 2>&1 &
+  CF_PID=$!
+  for _ in $(seq 1 30); do
+    URL="$(grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' "$CF_LOG" | head -1)"
+    [ -n "$URL" ] && break
+    kill -0 $CF_PID 2>/dev/null || break   # cloudflared terminó con error
+    sleep 1
+  done
   [ -n "$URL" ] && break
-  sleep 1
+  kill $CF_PID 2>/dev/null
+  grep -q "429" "$CF_LOG" && echo "  Cloudflare pide esperar (429)."
+  [ $intento -lt 5 ] && sleep $((intento * 15))
 done
-if [ -z "$URL" ]; then
-  echo "No se pudo abrir el túnel. ¿Hay internet?"; cat "$CF_LOG"
-  read -r -p "Enter para cerrar"; exit 1
+
+if [ -n "$URL" ]; then
+  echo "Túnel listo: $URL"
+else
+  # Plan B: red wifi local. El celular tiene que estar en la MISMA wifi que la Mac.
+  # Sin HTTPS el celular usa su cámara nativa en lugar de la vista en vivo (funciona igual).
+  IP="$(ipconfig getifaddr en0 || ipconfig getifaddr en1)"
+  URL="http://$IP:3000"
+  echo "No se pudo abrir el túnel. PLAN B por wifi local: $URL"
+  echo "El celular tiene que estar conectado a la MISMA red wifi que esta Mac."
 fi
-echo "Túnel listo: $URL"
 
 PUBLIC_URL="$URL" node --env-file=config.env server.js &
 SRV_PID=$!
