@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pantalla</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&display=swap" rel="stylesheet">
+<style>
+  :root { --pink: #ff5fa2; --yellow: #ffd166; --sky: #7ad7f0; --bg: #1b1035; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; background: var(--bg); color: #fff; font-family: 'Baloo 2', system-ui, sans-serif; overflow: hidden; cursor: none; }
+  .bg { position: fixed; inset: 0; background:
+      radial-gradient(circle at 15% 20%, rgba(255,95,162,.35), transparent 40%),
+      radial-gradient(circle at 85% 80%, rgba(122,215,240,.30), transparent 45%),
+      radial-gradient(circle at 70% 10%, rgba(255,209,102,.25), transparent 35%), var(--bg); }
+  header { position: fixed; top: 2.5vh; left: 0; right: 0; text-align: center; z-index: 3; }
+  header h1 { font-size: 5.5vh; font-weight: 800; text-shadow: 0 .4vh 2vh rgba(0,0,0,.5); }
+  header p { font-size: 2.6vh; opacity: .85; }
+
+  .stage { position: fixed; left: 50%; top: 54%; transform: translate(-50%, -50%); width: min(88vw, calc(74vh * 16 / 9)); aspect-ratio: 16/9;
+    border-radius: 2vh; overflow: hidden; box-shadow: 0 2vh 8vh rgba(0,0,0,.6), 0 0 0 .8vh #fff; background: #000; }
+  .stage img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  #after { opacity: 0; }
+  #after.show { animation: revealIn 1.6s cubic-bezier(.2,.8,.2,1) forwards; }
+  @keyframes revealIn { 0% { opacity: 0; transform: scale(1.08); filter: blur(2vh) brightness(2); } 100% { opacity: 1; transform: scale(1); filter: none; } }
+
+  /* efecto "rebobinado" sobre la foto original mientras corre el reloj */
+  #before.rewind { filter: saturate(.55) contrast(1.05) sepia(.25); animation: jitter .18s steps(2) infinite; }
+  @keyframes jitter { 50% { transform: translateX(.15vh); } }
+  #scan { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .4s;
+    background: repeating-linear-gradient(0deg, rgba(0,0,0,.18) 0 2px, transparent 2px 5px); }
+  #scan::after { content: ''; position: absolute; left: 0; right: 0; height: 12%; background: linear-gradient(transparent, rgba(255,255,255,.12), transparent);
+    animation: roll 1.4s linear infinite; }
+  @keyframes roll { from { top: 110%; } to { top: -15%; } }
+  .rewinding #scan { opacity: 1; }
+  #rew { position: absolute; top: 2.5vh; left: 3vh; font-size: 4vh; font-weight: 800; letter-spacing: .1em; opacity: 0; text-shadow: 0 0 1.5vh #000; }
+  .rewinding #rew { opacity: 1; animation: blink 1s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: .2; } }
+
+  /* reloj */
+  #clock { position: absolute; right: 3vh; bottom: 3vh; width: 26vh; height: 26vh; opacity: 0; transform: scale(.6); transition: opacity .4s, transform .4s; }
+  .rewinding #clock { opacity: 1; transform: scale(1); }
+  #clock svg { width: 100%; height: 100%; filter: drop-shadow(0 1vh 3vh rgba(0,0,0,.6)); }
+  #num { position: absolute; inset: 0; display: grid; place-items: center; font-size: 9vh; font-weight: 800; padding-top: 6vh; text-shadow: 0 .3vh 1vh rgba(0,0,0,.5); }
+  #msg { position: absolute; left: 3vh; bottom: 3vh; font-size: 4.2vh; font-weight: 800; padding: 1vh 3vh; border-radius: 99px;
+    background: rgba(0,0,0,.55); opacity: 0; transition: opacity .4s; }
+  .rewinding #msg { opacity: 1; }
+
+  .tag { position: absolute; bottom: 2vh; right: 2vh; padding: .6vh 2.4vh; border-radius: 99px; font-size: 3.4vh; font-weight: 800; background: var(--pink); opacity: 0; transition: opacity .6s; }
+  .tag.on { opacity: 1; }
+  #flash { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 5; }
+
+  #idle { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; z-index: 1; }
+  #idle .big { font-size: 9vh; font-weight: 800; line-height: 1; }
+  #idle .emoji { font-size: 16vh; animation: bob 2.4s ease-in-out infinite; }
+  @keyframes bob { 50% { transform: translateY(-2vh) rotate(-6deg); } }
+  .fade { transition: opacity .8s; }
+  .hidden { opacity: 0; pointer-events: none; }
+  #conn { position: fixed; right: 1vh; bottom: 1vh; width: 1.2vh; height: 1.2vh; border-radius: 50%; background: #3c3; opacity: .5; z-index: 9; }
+  #conn.off { background: #e33; opacity: 1; }
+  .confetti { position: fixed; top: -5vh; width: 1.4vh; height: 2.2vh; z-index: 4; animation: fall linear forwards; }
+  @keyframes fall { to { transform: translateY(115vh) rotate(720deg); } }
+
+  /* QR para agregar la cámara (tecla Q) */
+  #qr { position: fixed; inset: 0; z-index: 10; display: none; place-items: center; background: rgba(10,5,25,.92); text-align: center; }
+  #qr.on { display: grid; }
+  #qr .box { background: #fff; padding: 3vh; border-radius: 2vh; display: inline-block; }
+  #qr h2 { font-size: 6vh; margin-bottom: 2vh; }
+  #qr p { font-size: 2.6vh; opacity: .8; margin-top: 2vh; word-break: break-all; }
+</style>
+</head>
+<body>
+<div class="bg"></div>
+<header>
+  <h1 id="title">¡Bienvenidos a 7mo grado!</h1>
+  <p id="subtitle">Así eran cuando empezaron 👶</p>
+</header>
+
+<div id="idle" class="fade">
+  <div><div class="emoji">🍼</div><div class="big">¡Sacate la foto!</div><p style="font-size:3.4vh;opacity:.85">y descubrí cómo eras de bebé</p></div>
+</div>
+
+<div class="stage fade hidden" id="stage">
+  <img id="before" alt="">
+  <img id="after" alt="">
+  <div id="scan"></div>
+  <div id="rew">◀◀ REBOBINANDO</div>
+  <div id="msg">Viajando al pasado…</div>
+  <div id="clock">
+    <svg viewBox="0 0 200 200">
+      <circle cx="100" cy="100" r="92" fill="rgba(20,10,45,.85)" stroke="#fff" stroke-width="6"/>
+      <circle id="ring" cx="100" cy="100" r="80" fill="none" stroke="var(--pink)" stroke-width="12" stroke-linecap="round"
+        transform="rotate(-90 100 100)" stroke-dasharray="502.65" stroke-dashoffset="0"/>
+      <g stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".8">
+        <line x1="100" y1="22" x2="100" y2="32"/><line x1="178" y1="100" x2="168" y2="100"/>
+        <line x1="100" y1="178" x2="100" y2="168"/><line x1="22" y1="100" x2="32" y2="100"/>
+      </g>
+      <line id="hand" x1="100" y1="100" x2="100" y2="38" stroke="var(--yellow)" stroke-width="7" stroke-linecap="round"/>
+      <circle cx="100" cy="100" r="8" fill="var(--yellow)"/>
+    </svg>
+    <div id="num"></div>
+  </div>
+  <span class="tag" id="tagAfter">¡DE BEBÉS! 👶</span>
+</div>
+<div id="flash"></div>
+<div id="conn"></div>
+<div id="qr"><div><h2>📷 Agregar cámara</h2><div class="box" id="qrbox"></div><p id="qrurl"></p><p>Escaneá con el celular del trípode · Tecla Q para cerrar</p></div></div>
+
+<script>
+// ---- configuración (también por URL: ?titulo=...&sub=...) ----
+const HOLD_NEW = 15000;   // ms que queda en pantalla el resultado nuevo
+const HOLD_LOOP = 7000;   // ms por foto en el loop de espera
+const MAX_WAIT = 90000;   // si la IA no responde en este tiempo, se descarta
+const q = new URLSearchParams(location.search);
+if (q.get('titulo')) document.getElementById('title').textContent = q.get('titulo');
+if (q.get('sub')) document.getElementById('subtitle').textContent = q.get('sub');
+
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const preload = src => new Promise(r => { const i = new Image(); i.onload = i.onerror = () => r(); i.src = src; });
+const jobs = new Map();          // id -> último estado conocido
+const queue = [];                // ids por presentar
+const presented = new Set();
+let busy = false, loopIdx = 0, loopTimer;
+
+// ---------- reloj que corre hacia atrás ----------
+const CIRC = 502.65;
+function drawClock(remaining, total) {
+  const frac = Math.max(0, Math.min(1, remaining / total));
+  $('ring').setAttribute('stroke-dashoffset', CIRC * (1 - frac));
+  // la aguja gira en sentido antihorario (hacia atrás), una vuelta por cada 5 s
+  const angle = -((total - remaining) / 5) * 360;
+  $('hand').setAttribute('transform', `rotate(${angle} 100 100)`);
+  $('num').textContent = Math.ceil(Math.max(0, remaining));
+}
+
+async function present(id) {
+  busy = true; clearTimeout(loopTimer);
+  let job = jobs.get(id);
+  await preload('/img/' + job.original);
+  $('before').src = '/img/' + job.original;
+  $('before').classList.add('rewind'); $('after').classList.remove('show'); $('after').style.opacity = 0; $('tagAfter').classList.remove('on');
+  $('idle').classList.add('hidden'); $('stage').classList.remove('hidden'); $('stage').classList.add('rewinding');
+  $('msg').textContent = 'Viajando al pasado…';
+
+  // duración del reloj = estimación del servidor menos lo que ya pasó
+  const total = Math.max(6, job.eta || 18);
+  const start = performance.now();
+  let ready = false, failed = false;
+  while (true) {
+    job = jobs.get(id);
+    const elapsed = (performance.now() - start) / 1000;
+    if (job.status === 'approved' && job.result) { ready = true; break; }
+    if (job.status === 'error' || job.status === 'discarded') { failed = true; break; }
+    if (elapsed * 1000 > MAX_WAIT) { failed = true; break; }
+    const remaining = total - elapsed;
+    if (remaining > 0) drawClock(remaining, total);
+    else { $('msg').textContent = 'Últimos retoques…'; drawClock(0.0001 + (Math.sin(elapsed * 3) + 1) / 2 * total * 0.15, total); $('num').textContent = '✨'; }
+    await sleep(50);
+  }
+
+  if (ready) {
+    await preload('/img/' + job.result);
+    // si terminó antes que el reloj: rebobinado rápido hasta 0
+    const el = (performance.now() - start) / 1000;
+    let rem = Math.max(0, total - el);
+    const t0 = performance.now();
+    while (rem > 0) { const k = (performance.now() - t0) / 700; drawClock(rem * (1 - k), total); if (k >= 1) break; await sleep(16); }
+    drawClock(0, total);
+    // revelado
+    $('flash').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 700, easing: 'ease-out' });
+    $('stage').classList.remove('rewinding'); $('before').classList.remove('rewind');
+    $('after').src = '/img/' + job.result; $('after').style.opacity = ''; $('after').classList.add('show');
+    await sleep(900); $('tagAfter').classList.add('on'); confetti();
+    await sleep(HOLD_NEW);
+  } else {
+    $('msg').textContent = 'Ups… ¡probemos otra foto! 📷';
+    await sleep(3500);
+    $('stage').classList.remove('rewinding'); $('before').classList.remove('rewind');
+  }
+  busy = false; next();
+}
+
+// ---------- loop de espera ----------
+async function loopShow() {
+  const list = [...jobs.values()].filter(j => j.status === 'approved' && j.result).sort((a, b) => (a.approvedAt || 0) - (b.approvedAt || 0));
+  if (!list.length || loopIdx % (list.length + 1) === list.length) {
+    $('stage').classList.add('hidden'); $('idle').classList.remove('hidden');
+  } else {
+    const job = list[loopIdx % (list.length + 1)];
+    await preload('/img/' + job.result);
+    if (busy) return;
+    $('stage').classList.add('hidden'); await sleep(800); if (busy) return;
+    $('before').src = '/img/' + job.original; $('after').src = '/img/' + job.result;
+    $('after').classList.remove('show'); $('after').style.opacity = 1; $('tagAfter').classList.add('on');
+    $('idle').classList.add('hidden'); $('stage').classList.remove('hidden');
+  }
+  loopIdx++;
+  loopTimer = setTimeout(next, HOLD_LOOP);
+}
+
+function next() { if (busy) return; const id = queue.shift(); if (id) present(id); else loopShow(); }
+
+function confetti() {
+  const colors = ['#ff5fa2', '#ffd166', '#7ad7f0', '#b388ff', '#fff'];
+  for (let i = 0; i < 90; i++) {
+    const d = document.createElement('div'); d.className = 'confetti';
+    d.style.left = Math.random() * 100 + 'vw'; d.style.background = colors[i % colors.length];
+    d.style.animationDuration = 2.5 + Math.random() * 2.5 + 's'; d.style.animationDelay = Math.random() * .8 + 's';
+    document.body.appendChild(d); setTimeout(() => d.remove(), 6000);
+  }
+}
+
+// ---------- tiempo real ----------
+function onJob(job, fromInit) {
+  jobs.set(job.id, job);
+  if (fromInit) { presented.add(job.id); return; }
+  // foto nueva: se presenta apenas llega (original + reloj), sin esperar a la IA
+  if (!presented.has(job.id) && ['queued', 'processing'].includes(job.status)) {
+    presented.add(job.id); queue.push(job.id);
+    if (!busy) { clearTimeout(loopTimer); next(); }
+  }
+}
+function connect() {
+  const es = new EventSource('/api/events');
+  es.addEventListener('init', e => { const d = JSON.parse(e.data); d.jobs.forEach(j => onJob(j, true)); $('conn').className = ''; if (!busy) next(); });
+  es.addEventListener('job', e => onJob(JSON.parse(e.data), false));
+  es.addEventListener('show', e => { const j = JSON.parse(e.data); jobs.set(j.id, j); if (j.result) { queue.push(j.id); if (!busy) { clearTimeout(loopTimer); next(); } } });
+  es.onerror = () => { $('conn').className = 'off'; };
+  es.onopen = () => { $('conn').className = ''; };
+}
+
+// ---------- QR "Agregar cámara" ----------
+async function showQR() {
+  const { url, svg } = await fetch('/api/qr').then(r => r.json());
+  $('qrbox').innerHTML = svg; $('qrbox').firstElementChild.style.cssText = 'width:40vh;height:40vh;display:block';
+  $('qrurl').textContent = url; $('qr').classList.add('on');
+}
+document.addEventListener('keydown', e => { if (e.key.toLowerCase() === 'q') $('qr').classList.contains('on') ? $('qr').classList.remove('on') : showQR(); });
+document.addEventListener('dblclick', () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
+if (q.has('qr')) showQR();
+connect();
+</script>
+</body>
+</html>

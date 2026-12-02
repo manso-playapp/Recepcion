@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Operador</title>
+<style>
+  :root { --bg: #f4f2f8; --card: #fff; --text: #1d1a26; --muted: #6b6578; --pink: #e0407f; --ok: #1f9d55; --warn: #c97a00; --err: #c62828; --line: #e3dfea; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #141119; --card: #1f1b27; --text: #eee9f6; --muted: #a49db3; --line: #332d3f; } }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, sans-serif; }
+  header { position: sticky; top: 0; background: var(--card); border-bottom: 1px solid var(--line); padding: 12px 16px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; z-index: 2; }
+  header h1 { font-size: 18px; margin: 0; flex: 1; }
+  .stats { color: var(--muted); font-size: 14px; }
+  label.toggle { display: flex; gap: 8px; align-items: center; font-size: 14px; }
+  main { padding: 16px; display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 520px), 1fr)); }
+  .job { background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .job.ready { border: 3px solid var(--warn); }
+  .imgs { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; background: #000; }
+  .imgs img, .imgs .ph { width: 100%; aspect-ratio: 16/9; object-fit: cover; display: block; }
+  .imgs .ph { display: grid; place-items: center; color: #aaa; font-size: 14px; }
+  .meta { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; gap: 8px; flex-wrap: wrap; }
+  .badge { font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 99px; text-transform: uppercase; }
+  .b-queued, .b-processing { background: #e6e1f5; color: #4a3d7a; }
+  .b-ready { background: #fff1d6; color: var(--warn); }
+  .b-approved { background: #dcf5e6; color: var(--ok); }
+  .b-error { background: #fde0e0; color: var(--err); }
+  .b-discarded { background: #ddd; color: #555; }
+  .btns { display: flex; gap: 6px; flex-wrap: wrap; }
+  button { border: 0; border-radius: 8px; padding: 9px 14px; font-weight: 700; font-size: 14px; cursor: pointer; background: var(--line); color: var(--text); }
+  button.ok { background: var(--ok); color: #fff; }
+  button.err { background: transparent; color: var(--err); border: 1px solid var(--err); }
+  .error { color: var(--err); font-size: 13px; padding: 0 12px 10px; }
+  .spin { display: inline-block; animation: s 1s linear infinite; } @keyframes s { to { transform: rotate(360deg); } }
+  #login { max-width: 320px; margin: 20vh auto; display: grid; gap: 10px; padding: 16px; }
+  #login input { font-size: 24px; padding: 10px; text-align: center; border-radius: 8px; border: 1px solid var(--line); }
+  .filter { font-size: 14px; }
+</style>
+</head>
+<body>
+<form id="login" hidden>
+  <h2>Panel del operador</h2>
+  <input id="pin" type="password" inputmode="numeric" placeholder="PIN" autofocus>
+  <button class="ok">Entrar</button>
+  <div id="loginErr" class="error"></div>
+</form>
+<div id="app" hidden>
+  <header>
+    <h1>👶 Operador</h1>
+    <span class="stats" id="stats"></span>
+    <label class="toggle filter"><input type="checkbox" id="hideDone"> Ocultar descartadas</label>
+    <label class="toggle"><input type="checkbox" id="auto"> Aprobar automáticamente</label>
+  </header>
+  <main id="list"></main>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+let pin = sessionStorage.getItem('pin') || '';
+const jobs = new Map();
+const LABEL = { queued: 'en cola', processing: 'procesando', ready: 'para aprobar', approved: 'en pantalla', error: 'error', discarded: 'descartada' };
+
+async function api(path, body) {
+  const r = await fetch(path, { method: 'POST', headers: { 'x-pin': pin, 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+  if (r.status === 401) { sessionStorage.removeItem('pin'); location.reload(); }
+  if (!r.ok) alert((await r.json().catch(() => ({}))).error || 'Error');
+  return r;
+}
+
+async function login(p) {
+  const r = await fetch('/api/check-pin', { method: 'POST', headers: { 'x-pin': p } });
+  if (!r.ok) { $('login').hidden = false; if (p) $('loginErr').textContent = 'PIN incorrecto'; return; }
+  pin = p; sessionStorage.setItem('pin', p); $('login').hidden = true; $('app').hidden = false; connect();
+}
+$('login').onsubmit = e => { e.preventDefault(); login($('pin').value); };
+
+function card(j) {
+  const img = (f, txt) => f ? `<a href="/img/${f}" target="_blank"><img src="/img/${f}" loading="lazy"></a>` : `<div class="ph">${txt}</div>`;
+  const wait = j.status === 'processing' || j.status === 'queued';
+  const btns = [];
+  if (j.result && j.status !== 'approved') btns.push(`<button class="ok" data-a="approve">✓ Aprobar</button>`);
+  if (j.status === 'approved') btns.push(`<button data-a="show-again">▶ Mostrar otra vez</button>`);
+  if (!wait) btns.push(`<button data-a="regenerate">↻ Regenerar</button>`);
+  if (!wait && j.status !== 'discarded') btns.push(`<button class="err" data-a="discard">✕</button>`);
+  const t = new Date(j.createdAt).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  return `<div class="job ${j.status}" data-id="${j.id}">
+    <div class="imgs">${img(j.original, '')}${wait ? `<div class="ph"><span class="spin">⏳</span>&nbsp;procesando…</div>` : img(j.result, 'sin resultado')}</div>
+    <div class="meta"><span><span class="badge b-${j.status}">${LABEL[j.status]}</span> <small style="color:var(--muted)">${t}${j.seconds ? ` · ${j.seconds}s` : ''}</small></span>
+    <span class="btns">${btns.join('')}</span></div>
+    ${j.status === 'error' ? `<div class="error">${j.error || ''}</div>` : ''}</div>`;
+}
+
+function render() {
+  const all = [...jobs.values()].sort((a, b) => b.createdAt - a.createdAt);
+  const list = $('hideDone').checked ? all.filter(j => j.status !== 'discarded') : all;
+  $('list').innerHTML = list.map(card).join('') || '<p style="color:var(--muted)">Todavía no hay fotos.</p>';
+  const n = s => all.filter(j => j.status === s).length;
+  $('stats').textContent = `${all.length} fotos · ${n('ready')} para aprobar · ${n('approved')} en pantalla · ${n('error')} con error`;
+  document.title = n('ready') ? `(${n('ready')}) Operador` : 'Operador';
+}
+$('list').onclick = e => { const b = e.target.closest('button[data-a]'); if (!b) return; const id = b.closest('.job').dataset.id; api(`/api/jobs/${id}/${b.dataset.a}`); };
+$('hideDone').onchange = render;
+$('auto').onchange = e => api('/api/settings', { autoApprove: e.target.checked });
+
+function connect() {
+  const es = new EventSource('/api/events');
+  es.addEventListener('init', e => { const d = JSON.parse(e.data); jobs.clear(); d.jobs.forEach(j => jobs.set(j.id, j)); $('auto').checked = d.settings.autoApprove; render(); });
+  es.addEventListener('job', e => {
+    const j = JSON.parse(e.data); const prev = jobs.get(j.id); jobs.set(j.id, j); render();
+    if (j.status === 'ready' && prev?.status !== 'ready') try { new Audio('data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=').play(); } catch {}
+  });
+  es.addEventListener('settings', e => { $('auto').checked = JSON.parse(e.data).autoApprove; });
+}
+login(pin);
+</script>
+</body>
+</html>
