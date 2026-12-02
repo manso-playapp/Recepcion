@@ -11,7 +11,7 @@ Foto grupal desde el celular → la IA convierte a todos en bebés → aprobaci�
 | `/pantalla.html` | Notebook conectada a la pantalla (doble clic = pantalla completa) | Apenas llega la foto muestra la **original con un reloj que corre hacia atrás** ("rebobinando"), y cuando la IA termina revela la versión bebé con confeti. En espera, loop de las anteriores. **Tecla Q** = QR "Agregar cámara" |
 
 El título y subtítulo de la pantalla se cambian por URL:
-`/pantalla.html?titulo=¡Bienvenidos 7mo!&sub=Así eran de bebés`
+`/pantalla.html?titulo=¡Chau 7mo grado!&sub=Así eran de bebés`
 
 ## Día del evento (Mac): doble clic
 
@@ -50,7 +50,8 @@ Requisitos (ya instalados en la notebook del evento): Node, `cloudflared` (`brew
 | `AI_PROVIDER` | `openai` | `openai`, `gemini` o `mock` (pruebas) |
 | `OPENAI_API_KEY` | — | obligatoria con `openai` |
 | `OPENAI_IMAGE_MODEL` | `gpt-image-2` | `gpt-image-2` (≈11–14 s) o `gpt-image-2.6-sunburst` (≈15–18 s, algo más fiel) |
-| `OPENAI_QUALITY` | `low` | `low` es el más rápido |
+| `OPENAI_QUALITY` | `low` | `low` (~11 s) es el más rápido; `medium` (~24 s) da algo más de detalle |
+| `OPENAI_SIZE` | `auto` | `auto` respeta la orientación de la foto (mejor parecido) |
 | `GEMINI_API_KEY` | — | obligatoria con `gemini` |
 | `PUBLIC_URL` | — | URL https del túnel (para el QR) |
 | `AUTO_APPROVE` | `true` | `false` = el operador aprueba cada foto |

@@ -1,14 +1,25 @@
 // Transformación con IA: recibe un JPEG (Buffer) y devuelve { buffer, mime }.
 const fs = require('fs');
 
-const PROMPT = process.env.AI_PROMPT || `Edit this photo: transform EVERY person into an adorable baby version of themselves, a toddler 12 to 18 months old, with a very chubby baby face.
-Keep for each person: their position in the frame, pose, expression, hair color and hair texture (short baby hair), skin tone, eye color and recognizable facial features, and the same clothes resized to fit a baby body.
-Baby proportions: large head, round chubby cheeks, small button nose, soft baby skin, no beard, no wrinkles, no adult features.
-Keep exactly the same number of people, the same background, lighting and camera angle.
-Photorealistic, warm and joyful. Do not add or remove people. Do not add any text.`;
+// Prompt de "regresión de edad": prioriza que cada persona sea reconocible (probado contra
+// la versión anterior, que generaba bebés lindos pero genéricos).
+const PROMPT = process.env.AI_PROMPT || `Age-regression edit of this exact photo: show each person as THEMSELVES at 1 to 2 years old, as if this were a real childhood photo of that same person. The result must be instantly recognizable as the same individual.
+
+IDENTITY IS THE TOP PRIORITY. For each person keep their distinctive features, only scaled to a baby face:
+- eye shape, eye color, eye spacing and eyelids
+- eyebrow shape and position
+- nose shape (bridge and tip), ears
+- mouth shape and their EXACT expression and smile (same mouth openness, same asymmetry, same look in the eyes)
+- face shape proportions, skin tone, freckles and moles
+- hair color and hair texture (curly stays curly, straight stays straight), hairline
+- glasses, caps and accessories, and the same clothes resized to a baby body
+
+Baby traits: chubby cheeks, soft smooth skin, short limbs, baby-length hair. Remove beards, stubble and wrinkles. No tattoos.
+Keep exactly the same pose, head angle, gaze direction, framing, camera angle, background and lighting. Change nothing else.
+Photorealistic photograph, natural skin texture. Same number of people. Do not add or remove people. No text.`;
 
 const MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash-image';
-const ASPECT = process.env.GEMINI_ASPECT || '16:9';
+const ASPECT = process.env.GEMINI_ASPECT || 'auto';
 
 async function gemini(input) {
   const key = process.env.GEMINI_API_KEY;
@@ -54,7 +65,7 @@ async function openai(input) {
   fd.append('model', OPENAI_MODEL);
   fd.append('prompt', PROMPT);
   fd.append('image', new Blob([input], { type: 'image/jpeg' }), 'foto.jpg');
-  fd.append('size', '1536x1024');          // horizontal para la pantalla
+  fd.append('size', process.env.OPENAI_SIZE || 'auto');   // auto = respeta la orientación de la foto (reencuadrar empeora el parecido)
   fd.append('quality', OPENAI_QUALITY);
   fd.append('n', '1');
   const res = await fetch('https://api.openai.com/v1/images/edits', {

@@ -19,7 +19,9 @@
 
   .stage { position: fixed; left: 50%; top: 54%; transform: translate(-50%, -50%); width: min(88vw, calc(74vh * 16 / 9)); aspect-ratio: 16/9;
     border-radius: 2vh; overflow: hidden; box-shadow: 0 2vh 8vh rgba(0,0,0,.6), 0 0 0 .8vh #fff; background: #000; }
-  .stage img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .stage img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  /* fondo desenfocado: una foto vertical se ve entera, sin recortar caras */
+  #blur { position: absolute; inset: -5%; background-size: cover; background-position: center; filter: blur(4vh) brightness(.55); transition: background-image .6s; }
   #after { opacity: 0; }
   #after.show { animation: revealIn 1.6s cubic-bezier(.2,.8,.2,1) forwards; }
   @keyframes revealIn { 0% { opacity: 0; transform: scale(1.08); filter: blur(2vh) brightness(2); } 100% { opacity: 1; transform: scale(1); filter: none; } }
@@ -72,7 +74,7 @@
 <body>
 <div class="bg"></div>
 <header>
-  <h1 id="title">¡Bienvenidos a 7mo grado!</h1>
+  <h1 id="title">¡Chau 7mo grado!</h1>
   <p id="subtitle">Así eran cuando empezaron 👶</p>
 </header>
 
@@ -81,6 +83,7 @@
 </div>
 
 <div class="stage fade hidden" id="stage">
+  <div id="blur"></div>
   <img id="before" alt="">
   <img id="after" alt="">
   <div id="scan"></div>
@@ -116,6 +119,7 @@ if (q.get('titulo')) document.getElementById('title').textContent = q.get('titul
 if (q.get('sub')) document.getElementById('subtitle').textContent = q.get('sub');
 
 const $ = id => document.getElementById(id);
+const setBlur = f => { $('blur').style.backgroundImage = `url('/img/${f}')`; };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const preload = src => new Promise(r => { const i = new Image(); i.onload = i.onerror = () => r(); i.src = src; });
 const jobs = new Map();          // id -> último estado conocido
@@ -138,7 +142,7 @@ async function present(id) {
   busy = true; clearTimeout(loopTimer);
   let job = jobs.get(id);
   await preload('/img/' + job.original);
-  $('before').src = '/img/' + job.original;
+  $('before').src = '/img/' + job.original; setBlur(job.original);
   $('before').classList.add('rewind'); $('after').classList.remove('show'); $('after').style.opacity = 0; $('tagAfter').classList.remove('on');
   $('idle').classList.add('hidden'); $('stage').classList.remove('hidden'); $('stage').classList.add('rewinding');
   $('msg').textContent = 'Viajando al pasado…';
@@ -170,7 +174,7 @@ async function present(id) {
     // revelado
     $('flash').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 700, easing: 'ease-out' });
     $('stage').classList.remove('rewinding'); $('before').classList.remove('rewind');
-    $('after').src = '/img/' + job.result; $('after').style.opacity = ''; $('after').classList.add('show');
+    $('after').src = '/img/' + job.result; setBlur(job.result); $('after').style.opacity = ''; $('after').classList.add('show');
     await sleep(900); $('tagAfter').classList.add('on'); confetti();
     await sleep(HOLD_NEW);
   } else {
@@ -191,7 +195,7 @@ async function loopShow() {
     await preload('/img/' + job.result);
     if (busy) return;
     $('stage').classList.add('hidden'); await sleep(800); if (busy) return;
-    $('before').src = '/img/' + job.original; $('after').src = '/img/' + job.result;
+    $('before').src = '/img/' + job.original; $('after').src = '/img/' + job.result; setBlur(job.result);
     $('after').classList.remove('show'); $('after').style.opacity = 1; $('tagAfter').classList.add('on');
     $('idle').classList.add('hidden'); $('stage').classList.remove('hidden');
   }
